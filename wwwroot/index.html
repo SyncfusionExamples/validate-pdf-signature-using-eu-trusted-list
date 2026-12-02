@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Validate PDF Signature</title>
+    <link rel="stylesheet" href="css/site.css" />
+</head>
+<body>
+    <header class="header">
+        <div class="container header-row">
+            <div>
+                <h1>Validate PDF Signature</h1>
+                <p class="subtitle">Validate the digital signatures of a PDF document against the EU List of Trusted Lists (LOTL).</p>
+            </div>
+            <a class="link-button" href="/swagger" target="_blank" rel="noopener">API documentation (Swagger)</a>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="card">
+            <h2>Upload a signed PDF document</h2>
+            <form id="validate-form">
+                <label for="file" class="drop-zone" id="drop-zone">
+                    <input type="file" id="file" name="file" accept="application/pdf,.pdf" />
+                    <span id="file-label">Choose a PDF file or drag it here</span>
+                </label>
+                <button type="submit" id="validate-button" class="primary-button" disabled>Validate</button>
+            </form>
+            <p id="message" class="message" hidden></p>
+        </section>
+
+        <section id="results" hidden></section>
+    </main>
+
+    <script src="js/site.js"></script>
+</body>
+</html>

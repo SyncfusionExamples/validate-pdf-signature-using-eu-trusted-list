@@ -1,84 +1,161 @@
-# Validate PDF Signature Using EU Trusted List
+# Validate PDF Signature Using EU Trusted List – ASP.NET Core Web API
 
-This sample shows how to validate the digital signatures in a PDF document against the **EU List of Trusted Lists (LOTL)** using the [Syncfusion .NET PDF Library](https://www.syncfusion.com/document-sdk/net-pdf-library). It checks whether each signature is cryptographically valid and whether the signer's certificate chains to a trust service listed by an EU/EEA member state, including its **qualified (eIDAS)** status.
+This sample is an ASP.NET Core **Web API** (.NET 10, Minimal APIs) that validates the digital signatures in a PDF document against the **EU List of Trusted Lists (LOTL)** using the [Syncfusion .NET PDF Library](https://www.syncfusion.com/document-sdk/net-pdf-library). It checks whether each signature is cryptographically valid and whether the signer's certificate chains to a trust service listed by an EU/EEA member state, including its **qualified (eIDAS)** status.
 
-## Features
+The sample includes:
 
-- Loads and authenticates the official EU LOTL and the member-state trusted lists.
-- Caches the trusted lists locally, so only missing or stale lists are downloaded on later runs.
-- Skips a member-state list that cannot be loaded instead of failing the whole load.
-- Validates every signed signature field in the PDF document.
-- Reports the trust decision: trusted / qualified status, trust service provider, country, service type, service status and certificate path.
+- A REST API that accepts a signed PDF and returns the validation result as JSON.
+- A web page to upload a PDF, validate it and view the result.
+- Swagger UI to explore and try the API.
+
+It uses only cross-platform APIs, so it runs on Windows and Linux.
 
 ## Requirements
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- [Syncfusion.Pdf.Net.Core](https://www.nuget.org/packages/Syncfusion.Pdf.Net.Core) NuGet package (version 35.2.15 or later)
-- Internet access to download the trusted lists from `ec.europa.eu` and the member-state servers (only the first time, or when the cached lists are out of date)
-
-## Project structure
-
-```
-ValidatePdfSignatureUsingEUTrustedList/
-├── Data/                                        # Place your signed PDF document here
-├── Program.cs                                   # Loads the trusted lists and validates the signatures
-└── ValidatePdfSignatureUsingEUTrustedList.csproj
-```
-
-## Add your signed PDF document
-
-The repository does not include a signed PDF document. Before running the sample:
-
-1. Copy your signed PDF document into the `Data` folder.
-2. Update the file name in `Program.cs` to match your document:
-
-   ```csharp
-   string signedDocumentPath = Path.Combine(dataFolder, "test-signed.pdf");
-   ```
-
-Files in the `Data` folder are copied to the output folder when the project is built, and they are excluded from Git by `.gitignore`.
-
-> **Tip:** To get a trusted result, the document must be signed with a certificate issued by a trust service provider listed in an EU/EEA trusted list (for example, a qualified signature certificate from a national eID or a qualified trust service provider).
+- [Syncfusion.Pdf.Net.Core](https://www.nuget.org/packages/Syncfusion.Pdf.Net.Core) NuGet package, **version 35.2.13 or later** (the EU trusted list API, `PdfTrustedListProvider`, is not available in earlier versions)
+- Internet access to download the trusted lists from `ec.europa.eu` and the member-state servers
 
 ## Run the sample
 
 ```powershell
-cd ValidatePdfSignatureUsingEUTrustedList
+cd ValidatePdfSignatureUsingEUTrustedList.WebApi
 dotnet run
 ```
 
+Then open:
+
+| URL | Description |
+|---|---|
+| http://localhost:5243/ | Web page to upload and validate a signed PDF |
+| http://localhost:5243/swagger | Swagger UI for the API |
+
+When the application starts, it downloads the EU trusted lists before it starts accepting requests. The console shows `Loading the EU List of Trusted Lists (LOTL)...` and then `Now listening on: http://localhost:5243` once the lists are ready. The first start can take a minute; later starts read the lists from the local cache.
+
+## Web page
+
+1. Open http://localhost:5243/.
+2. Click the upload area (or drag a file onto it) and choose a signed PDF document.
+3. Click **Validate**.
+
+For each signature, the page shows whether the signature is valid, whether the document was modified, whether the signer is trusted by the EU LOTL and qualified under eIDAS, the trust service details, the certificate path, and any errors or warnings.
+
+Use the **API documentation (Swagger)** link at the top of the page to open Swagger UI.
+
+## API
+
+### `POST /api/signatures/validate`
+
+Validates every signed signature field of an uploaded PDF document. Send the file as `multipart/form-data` with the field name `file`.
+
+```powershell
+curl.exe -F "file=@C:\path\to\signed.pdf" http://localhost:5243/api/signatures/validate
+```
+
+Response (shortened):
+
+```json
+{
+  "fileName": "signed.pdf",
+  "trustedListStatus": "PartiallyValid",
+  "signatureCount": 1,
+  "signatures": [
+    {
+      "name": "Signature1",
+      "signer": "…",
+      "signatureStatus": "Valid",
+      "isSignatureValid": true,
+      "isDocumentModified": false,
+      "cryptographicStandard": "CMS",
+      "digestAlgorithm": "SHA256",
+      "validationErrors": [],
+      "trustedList": {
+        "isTrusted": true,
+        "isQualified": true,
+        "serviceProvider": "Agência para a Reforma Tecnológica do Estado, I. P.",
+        "service": "Chave Móvel Digital 00003",
+        "country": "PT",
+        "serviceType": "QualifiedCertificateAuthority",
+        "serviceStatus": "Granted",
+        "certificatePath": [
+          { "subject": "CN=…", "source": "Signature", "isTrustAnchor": false },
+          { "subject": "CN=…", "source": "Signature", "isTrustAnchor": true }
+        ],
+        "errors": [],
+        "warnings": []
+      }
+    }
+  ]
+}
+```
+
+| Status code | Meaning |
+|---|---|
+| `200` | The document was validated. A document without signatures returns `signatureCount: 0`. |
+| `400` | The file is empty, too large, not a PDF, or could not be read. |
+| `503` | The EU trusted lists could not be loaded (for example, no internet connection at startup). |
+
+You can also send the request from Visual Studio or VS Code with [ValidatePdfSignatureUsingEUTrustedList.WebApi.http](ValidatePdfSignatureUsingEUTrustedList.WebApi.http).
+
+## Configuration
+
+Settings are in `appsettings.json`:
+
+```json
+"Syncfusion": {
+  "LicenseKey": ""
+},
+"TrustedLists": {
+  "CacheDirectory": "TrustedListCache",
+  "IncludedCountries": [],
+  "RequestTimeoutSeconds": 30,
+  "ValidateRevocationStatus": true,
+  "MaxUploadSizeMB": 25
+}
+```
+
+| Setting | Description |
+|---|---|
+| `Syncfusion:LicenseKey` | Your Syncfusion license key. You can also set it with user secrets or the `Syncfusion__LicenseKey` environment variable. |
+| `CacheDirectory` | Folder where the downloaded trusted lists are cached. A relative path is resolved against the application folder. On Linux, use a folder the application can write to. |
+| `IncludedCountries` | Country codes to load, for example `["DE", "PT"]`. Empty loads all EU/EEA countries. |
+| `RequestTimeoutSeconds` | Timeout of each trusted list download. A country whose server does not respond in time is skipped. |
+| `ValidateRevocationStatus` | Checks whether the signer certificate is revoked (OCSP/CRL). This contacts the certificate authority's servers; when they are slow or unreachable, validation can take noticeably longer. |
+| `MaxUploadSizeMB` | Maximum size of an uploaded PDF document. |
+
 ## How it works
 
-### 1. Load the EU trusted lists
+### Load the EU trusted lists once
 
-`PdfTrustedListProvider` downloads the EU LOTL, verifies its signature against the certificates published in the Official Journal of the EU, and then loads the trusted list of each member state.
+`TrustedListService` creates a single `PdfTrustedListProvider` that is shared by all requests (the provider is thread safe). `Program.cs` loads the lists once at startup, before the application accepts requests. The provider refreshes the lists automatically when they are older than 24 hours (`AutoRefresh`, enabled by default).
 
 ```csharp
 PdfTrustedListSettings settings = new PdfTrustedListSettings();
-// Cache the LOTL and member-state lists locally.
-settings.CacheDirectory = cacheFolder;
-// Skip a member-state list that fails to load instead of stopping the whole load.
+settings.CacheDirectory = cacheDirectory;
 settings.CountryFailureAction = PdfTrustedListCountryFailureAction.Skip;
+settings.RequestTimeout = TimeSpan.FromSeconds(30);
 
-// Create the provider once and reuse it (it is thread safe).
 PdfTrustedListProvider provider = new PdfTrustedListProvider(settings);
 provider.Load();
-
-PdfTrustedListLoadResult loadResult = provider.LoadResult;
 ```
 
-> **Note:** A successful load does not mean a certificate is trusted. Check `LoadResult.Status` before relying on the trust information.
+```csharp
+// Program.cs: load the trusted lists before the application starts accepting requests.
+app.Services.GetRequiredService<TrustedListService>().Load();
+```
 
-### 2. Validate the signatures with the trusted lists
+> **Note:** A successful load does not mean a certificate is trusted. The API checks `LoadResult.Status` before validating.
 
-Pass the provider to `PdfSignatureValidationOptions.TrustedListProvider` and validate each signed signature field. The trust decision is returned in `PdfSignatureValidationResult.TrustedListResult`.
+### Validate the signatures
+
+`PdfSignatureValidationService` passes the shared provider to `PdfSignatureValidationOptions.TrustedListProvider` and validates each signed signature field. The trust decision is returned in `PdfSignatureValidationResult.TrustedListResult`.
 
 ```csharp
-using FileStream documentStream = new FileStream(signedDocumentPath, FileMode.Open, FileAccess.Read);
-using PdfLoadedDocument loadedDocument = new PdfLoadedDocument(documentStream);
+using PdfLoadedDocument loadedDocument = new PdfLoadedDocument(pdfStream);
 
 PdfSignatureValidationOptions options = new PdfSignatureValidationOptions();
-options.TrustedListProvider = trustedLists;
+options.TrustedListProvider = trustedListProvider;
+options.ValidateRevocationStatus = true;
 
 foreach (PdfLoadedField field in loadedDocument.Form.Fields)
 {
@@ -86,15 +163,32 @@ foreach (PdfLoadedField field in loadedDocument.Form.Fields)
         continue;
 
     PdfSignatureValidationResult result = signatureField.ValidateSignature(options);
-
     PdfTrustedListValidationResult? trust = result.TrustedListResult;
-    if (trust != null && trust.IsTrusted)
-    {
-        Console.WriteLine($"Trusted service provider: {trust.TrustedService.ServiceProviderName}");
-        Console.WriteLine($"Qualified (eIDAS)       : {trust.IsQualified}");
-    }
+    // trust.IsTrusted, trust.IsQualified, trust.TrustedService, trust.CertificatePath, ...
 }
 ```
+
+## Project structure
+
+```
+ValidatePdfSignatureUsingEUTrustedList.WebApi/
+├── Models/
+│   └── ValidationModels.cs                  # JSON response models
+├── Services/
+│   ├── TrustedListOptions.cs                # Settings from appsettings.json
+│   ├── TrustedListService.cs                # Shared PdfTrustedListProvider; loads the EU trusted lists
+│   └── PdfSignatureValidationService.cs     # Validates the signatures of a PDF document
+├── wwwroot/                                 # Upload web page (index.html, css, js)
+├── Program.cs                               # Startup load, API endpoint, static files, OpenAPI and Swagger UI
+├── appsettings.json
+└── ValidatePdfSignatureUsingEUTrustedList.WebApi.http
+```
+
+## Notes
+
+- To get a trusted result, the document must be signed with a certificate issued by a trust service provider listed in an EU/EEA trusted list (for example, a qualified signature certificate from a national eID or a qualified trust service provider).
+- Member-state lists can occasionally fail to load because their server is unreachable or their list is out of date. Such countries are skipped; signatures from the other countries are still validated.
+- The API validates the uploaded document in memory and does not store it.
 
 ## Resources
 

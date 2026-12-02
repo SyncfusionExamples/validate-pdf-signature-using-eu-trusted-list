@@ -1,7 +1,9 @@
-# Signed PDF documents to validate are not part of the repository.
-# Place your own signed PDF in the Data folder before running the sample.
+# Signed PDF documents used for testing are not part of the repository.
 Data/*
 !Data/.gitkeep
+
+# Downloaded EU trusted lists cache
+TrustedListCache/
 
 # Build output
 bin/

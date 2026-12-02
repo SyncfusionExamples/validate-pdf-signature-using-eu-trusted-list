@@ -1,0 +1,13 @@
+@baseUrl = http://localhost:5243
+
+### Validate the signatures of a PDF document
+# Replace the file path with the path of your signed PDF document.
+POST {{baseUrl}}/api/signatures/validate
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="signed.pdf"
+Content-Type: application/pdf
+
+< ./Data/signed.pdf
+--boundary--
