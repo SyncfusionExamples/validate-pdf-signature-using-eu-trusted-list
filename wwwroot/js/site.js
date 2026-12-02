@@ -50,22 +50,68 @@
         results.hidden = true;
 
         try {
-            const response = await fetch("/api/signatures/validate", { method: "POST", body: data });
-            const body = await response.json().catch(() => null);
+            const startedAt = Date.now();
 
-            if (!response.ok) {
-                showMessage(body?.error ?? `Validation failed (HTTP ${response.status}).`, "error");
-                return;
+            // While the server is starting or still fetching the EU trusted lists (LOTL),
+            // show an information message and try again automatically.
+            while (true) {
+                const outcome = await sendValidationRequest(data);
+
+                if (outcome.kind === "result") {
+                    showMessage("");
+                    renderResults(outcome.body);
+                    return;
+                }
+
+                if (outcome.kind === "error") {
+                    showMessage(outcome.message, "error");
+                    return;
+                }
+
+                // outcome.kind === "loading"
+                if (Date.now() - startedAt > MAX_WAIT_MS) {
+                    showMessage("The EU trusted lists (LOTL) are still being fetched. Please try again in a moment.", "info");
+                    return;
+                }
+
+                showMessage("Fetching the EU trusted lists (LOTL). Your document will be validated automatically once they are ready…", "info");
+                await delay(RETRY_DELAY_MS);
             }
-
-            renderResults(body);
-        } catch (err) {
-            showMessage(`Validation failed: ${err.message}`, "error");
         } finally {
             validateButton.disabled = !fileInput.files[0];
             validateButton.textContent = "Validate";
         }
     });
+
+    const RETRY_DELAY_MS = 5000;
+    const MAX_WAIT_MS = 10 * 60 * 1000;
+
+    // Sends the document to the API and classifies the outcome as "result", "loading" or "error".
+    async function sendValidationRequest(data) {
+        let response;
+        try {
+            response = await fetch("/api/signatures/validate", { method: "POST", body: data });
+        } catch {
+            // The server is not reachable yet (for example, it is still starting).
+            return { kind: "loading" };
+        }
+
+        const body = await response.json().catch(() => null);
+
+        if (response.ok) {
+            return { kind: "result", body };
+        }
+
+        if (response.status === 503 && body?.code === "TrustedListsLoading") {
+            return { kind: "loading" };
+        }
+
+        return { kind: "error", message: body?.error ?? "The document could not be validated. Please try again." };
+    }
+
+    function delay(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
 
     function renderResults(result) {
         if (result.signatureCount === 0) {

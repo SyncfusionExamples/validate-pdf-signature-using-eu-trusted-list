@@ -35,5 +35,5 @@ public sealed record TrustedListInfo(
 /// <summary>One certificate of the path from the signer to the trust anchor.</summary>
 public sealed record CertificatePathElement(string Subject, string Source, bool IsTrustAnchor);
 
-/// <summary>Error response.</summary>
-public sealed record ErrorResponse(string Error);
+/// <summary>Error response. <paramref name="Code"/> is "TrustedListsLoading" while the EU trusted lists are being fetched.</summary>
+public sealed record ErrorResponse(string Error, string? Code = null);

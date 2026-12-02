@@ -20,9 +20,10 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Download the EU trusted lists once, before the application starts accepting requests.
-// Later starts read them from the local cache.
-app.Services.GetRequiredService<TrustedListService>().Load();
+// Fetch the EU trusted lists in the background, so the application can accept requests immediately.
+// Until they are loaded, the validation API returns HTTP 503 with the code "TrustedListsLoading".
+// Later starts read the lists from the local cache.
+app.Services.GetRequiredService<TrustedListService>().StartLoading(app.Lifetime.ApplicationStopping);
 
 // Web page for uploading and validating a signed PDF (wwwroot/index.html).
 app.UseDefaultFiles();
@@ -41,6 +42,7 @@ app.MapPost("/api/signatures/validate", async (
         TrustedListService trustedLists,
         PdfSignatureValidationService validator,
         IOptions<TrustedListOptions> options,
+        HttpContext httpContext,
         CancellationToken cancellationToken) =>
     {
         if (file.Length == 0)
@@ -50,9 +52,13 @@ app.MapPost("/api/signatures/validate", async (
         if (file.Length > maxBytes)
             return Results.BadRequest(new ErrorResponse($"The uploaded file exceeds the maximum size of {options.Value.MaxUploadSizeMB} MB."));
 
-        if (!trustedLists.IsAvailable)
-            return Results.Json(new ErrorResponse("The EU trusted lists could not be loaded. Check the internet connection and restart the application."),
+        // The EU trusted lists are still being fetched: ask the client to try again shortly.
+        if (!trustedLists.IsLoaded)
+        {
+            httpContext.Response.Headers.RetryAfter = "5";
+            return Results.Json(new ErrorResponse("The EU trusted lists (LOTL) are being fetched. Please try again in a few seconds.", "TrustedListsLoading"),
                 statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
 
         // Copy the upload to memory: the PDF parser needs a seekable stream.
         using MemoryStream pdfStream = new MemoryStream();

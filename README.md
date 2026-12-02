@@ -30,7 +30,7 @@ Then open:
 | http://localhost:5243/ | Web page to upload and validate a signed PDF |
 | http://localhost:5243/swagger | Swagger UI for the API |
 
-When the application starts, it downloads the EU trusted lists before it starts accepting requests. The console shows `Loading the EU List of Trusted Lists (LOTL)...` and then `Now listening on: http://localhost:5243` once the lists are ready. The first start can take a minute; later starts read the lists from the local cache.
+When the application starts, it fetches the EU trusted lists in the background, so the web page opens immediately. The first start can take a minute; later starts read the lists from the local cache. If you click **Validate** while the lists are still being fetched, the page shows *Fetching the EU trusted lists (LOTL)…* and validates the document automatically as soon as they are ready.
 
 ## Web page
 
@@ -93,7 +93,7 @@ Response (shortened):
 |---|---|
 | `200` | The document was validated. A document without signatures returns `signatureCount: 0`. |
 | `400` | The file is empty, too large, not a PDF, or could not be read. |
-| `503` | The EU trusted lists could not be loaded (for example, no internet connection at startup). |
+| `503` | The EU trusted lists are still being fetched (`"code": "TrustedListsLoading"`). Try again after the number of seconds in the `Retry-After` header. |
 
 You can also send the request from Visual Studio or VS Code with [ValidatePdfSignatureUsingEUTrustedList.WebApi.http](ValidatePdfSignatureUsingEUTrustedList.WebApi.http).
 
@@ -127,7 +127,7 @@ Settings are in `appsettings.json`:
 
 ### Load the EU trusted lists once
 
-`TrustedListService` creates a single `PdfTrustedListProvider` that is shared by all requests (the provider is thread safe). `Program.cs` loads the lists once at startup, before the application accepts requests. The provider refreshes the lists automatically when they are older than 24 hours (`AutoRefresh`, enabled by default).
+`TrustedListService` creates a single `PdfTrustedListProvider` that is shared by all requests (the provider is thread safe). `Program.cs` starts loading the lists in the background when the application starts; if fetching fails (for example, no internet connection), it is retried every minute. The provider refreshes the lists automatically when they are older than 24 hours (`AutoRefresh`, enabled by default).
 
 ```csharp
 PdfTrustedListSettings settings = new PdfTrustedListSettings();
@@ -140,8 +140,8 @@ provider.Load();
 ```
 
 ```csharp
-// Program.cs: load the trusted lists before the application starts accepting requests.
-app.Services.GetRequiredService<TrustedListService>().Load();
+// Program.cs: fetch the trusted lists in the background when the application starts.
+app.Services.GetRequiredService<TrustedListService>().StartLoading(app.Lifetime.ApplicationStopping);
 ```
 
 > **Note:** A successful load does not mean a certificate is trusted. The API checks `LoadResult.Status` before validating.
@@ -179,7 +179,7 @@ ValidatePdfSignatureUsingEUTrustedList.WebApi/
 │   ├── TrustedListService.cs                # Shared PdfTrustedListProvider; loads the EU trusted lists
 │   └── PdfSignatureValidationService.cs     # Validates the signatures of a PDF document
 ├── wwwroot/                                 # Upload web page (index.html, css, js)
-├── Program.cs                               # Startup load, API endpoint, static files, OpenAPI and Swagger UI
+├── Program.cs                               # Background load, API endpoint, static files, OpenAPI and Swagger UI
 ├── appsettings.json
 └── ValidatePdfSignatureUsingEUTrustedList.WebApi.http
 ```
