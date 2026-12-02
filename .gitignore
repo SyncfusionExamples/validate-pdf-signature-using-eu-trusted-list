@@ -1,0 +1,15 @@
+# Signed PDF documents to validate are not part of the repository.
+# Place your own signed PDF in the Data folder before running the sample.
+Data/*
+!Data/.gitkeep
+
+# Build output
+bin/
+obj/
+
+# Visual Studio
+.vs/
+*.user
+
+# Packaged copies of the sample
+*.zip
