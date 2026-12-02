@@ -96,49 +96,6 @@ foreach (PdfLoadedField field in loadedDocument.Form.Fields)
 }
 ```
 
-## Sample output
-
-```
-=== Loading the List of Trusted Lists (LOTL) ===
-LOTL URL          : https://ec.europa.eu/tools/lotl/eu-lotl.xml
-LOTL load status  : PartiallyValid
-LOTL source       : Online
-Trusted lists     : 29 of 31 loaded
-  ...
-  PT: Valid, services: 112
-  ...
-Load warnings     : 68
-
-=== Validating the signed PDF document ===
-Signature name        : Signature1
-Signature status      : Valid
-Signature valid       : True
-Document modified     : False
-Cryptographic standard: CMS
-Digest algorithm      : SHA256
-
---- Trusted list result ---
-Trusted by LOTL       : True
-Qualified (eIDAS)     : True
-Trust service         : Chave Móvel Digital 00003
-Country               : PT
-Service type          : QualifiedCertificateAuthority
-Service status        : Granted
-```
-
-## Understanding the results
-
-| Output | Meaning |
-|---|---|
-| `LOTL load status` | `Valid` – all lists loaded; `PartiallyValid` – some member-state lists could not be loaded (they are listed with their errors); `Invalid` / `NotLoaded` – no trust information is available. |
-| `Load warnings` | Informational messages, for example services that are listed without a certificate and are therefore skipped. |
-| `Signature valid` | The signature is cryptographically valid and the document has not been changed since signing. |
-| `Trusted by LOTL` | The signer's certificate chains to a trust service listed in an EU/EEA trusted list. |
-| `Qualified (eIDAS)` | The trust service is a qualified service under eIDAS. |
-| `Certificate path` | The certificate chain from the signer to the trust anchor taken from the trusted list. |
-
-> **Note:** Member-state lists can occasionally fail to load because their server is unreachable or their list is out of date. Such countries are skipped and reported in the output; signatures from the other countries are still validated.
-
 ## Resources
 
 - [Working with digital signatures – Validate certificates using the EU LOTL](https://help.syncfusion.com/document-processing/pdf/pdf-library/net/working-with-digitalsignature#validate-certificates-using-the-eu-list-of-trusted-lists-lotl)
